@@ -1,0 +1,35 @@
+Zona a pulir: 5 pasadas de 501.8 mm, separadas 75.0 mm (traslape 50 %)
+
+--- CI de los puntos clave (geometrico vs LM, semilla HOME) ---
+Punto            phi[°]   vector UR [°]                    it LM  t geo[ms]  t LM[ms]  |q_geo - q_LM| [°]
+Inicio pasada 1   -12.0  [-120.951,  120.951,  -12.712]    17     0.999    58.105  2.21e-10
+Fin pasada 1       12.0  [ 120.951, -120.951,  -12.712]     8     1.245    28.616  1.34e-08
+Inicio pasada 2    12.0  [ 120.951, -120.951,  -12.712]    10     1.213    34.579  4.94e-12
+Fin pasada 2      -12.0  [-120.951,  120.951,  -12.712]    17     1.358    43.961  8.45e-11
+Inicio pasada 3   -12.0  [-120.951,  120.951,  -12.712]    17     0.931    40.640  7.88e-09
+Fin pasada 3       12.0  [ 120.951, -120.951,  -12.712]    13     0.834    30.991  1.22e-07
+Inicio pasada 4    12.0  [ 120.951, -120.951,  -12.712]    15     0.851    33.971  1.72e-08
+Fin pasada 4      -12.0  [-120.951,  120.951,  -12.712]    16     0.904    37.457  4.33e-07
+Inicio pasada 5   -12.0  [-120.951,  120.951,  -12.712]    16     0.962    37.860  6.79e-07
+Singularidad
+Fin pasada 5       12.0  [ 120.951, -120.951,  -12.712]    17     0.814    41.547  5.08e-09
+
+Punto de aproximacion [m]: [0.5301, -0.1500, -0.2804] | orientacion UR [°]: [-120.951, 120.951, -12.712]
+q geometrico [°]: [6.299, -171.154, -140.002, 53.086, 88.693, 6.162] (8 soluciones reales)
+q LM         [°]: [6.299, -171.154, -140.002, 53.086, 88.693, 6.162] (15 iteraciones, error 2.29e-09)
+
+--- RESULTADOS PULIDO ---
+Area pulida: 502 x 450 mm en 5 pasadas, tiempo de pulido 67.2 s
+Velocidad en tramos constantes: 49.9997 a 50.0003 mm/s (deseada 50.0)
+Angulo pulidora - normal (en pasadas): max 0.000001 °
+Compresion del pad: 2.0000 a 2.0000 mm (deseada 2.0)
+Error max de posicion: 0.000085 mm
+Error max de orientacion: 0.000004 °
+Variacion de orientacion en cada pasada: 24.0 ° (de -12.0 a 12.0)
+sigma_min del Jacobiano (minimo): 0.208
+Velocidad articular max [°/s]: [5.6, 6.3, 11.4, 11.8, 2.1, 5.5]
+Pasada 1: |q control - q CI geometrica| = 2.71e-07 °
+Pasada 2: |q control - q CI geometrica| = 5.95e-08 °
+Pasada 3: |q control - q CI geometrica| = 1.03e-07 °
+Pasada 4: |q control - q CI geometrica| = 6.14e-08 °
+Pasada 5: |q control - q CI geometrica| = 1.92e-07 °

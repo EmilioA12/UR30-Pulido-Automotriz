@@ -1,0 +1,1 @@
+Error de posicion despues de 10 s: max 0.049298 mm

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UR30 · Pulido automotriz con cinemática directa, inversa y control cinemático</title>
+<meta name="description" content="Reporte del proyecto: robot UR30 que pule el cofre de un automóvil. Cinemática directa, control cinemático, cinemática inversa geométrica y Levenberg-Marquardt, polinomio quíntico y curvas paramétricas. MATLAB + RoboDK.">
+<link rel="stylesheet" href="css/estilo.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css">
+<script>
+  window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, svg: { fontCache: 'global' } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/matlab.min.js"></script>
+</head>
+<body>
+
+<!-- ============================ PORTADA ============================ -->
+<header class="portada">
+  <div class="portada-int">
+    <div>
+      <div class="etiqueta">Proyecto de robótica · Solución industrial</div>
+      <h1>Pulido automotriz con un robot UR30</h1>
+      <p class="sub">Un UR30 pule en zig-zag la corona del cofre de un automóvil, siempre perpendicular a la pintura y a velocidad constante. Todo se resolvió en MATLAB y se simuló en RoboDK.</p>
+      <div class="meta">
+        <!-- EDITA AQUÍ: nombres, materia y fecha -->
+        <b>Autor(es):</b> <span id="autores">EmilioA12</span><br>
+        <b>Materia:</b> Control Avanzado · <b>Fecha:</b> diciembre de 2026<br>
+        <b>Herramientas:</b> MATLAB · RoboDK · Universal Robots UR30
+      </div>
+    </div>
+    <img src="img/evidencias/robodk_estacion.png" alt="Estación de pulido en RoboDK: UR30 sobre pedestal frente a un auto rojo">
+  </div>
+</header>
+<div class="kpis">
+  <div class="kpi"><div class="v">50.000 mm/s</div><div class="l">velocidad del pad en cada pasada (objetivo 50)</div></div>
+  <div class="kpi"><div class="v">≈ 0°</div><div class="l">entre la pulidora y la normal de la pintura (máx. 10⁻⁶°)</div></div>
+  <div class="kpi"><div class="v">0.13 µm</div><div class="l">error máximo de posición durante el pulido</div></div>
+  <div class="kpi"><div class="v">4 + 2</div><div class="l">orientaciones resueltas por CI geométrica y LM</div></div>
+  <div class="kpi"><div class="v">0.208</div><div class="l">σ<sub>min</sub> del Jacobiano: sin singularidades</div></div>
+</div>
+
+<div class="marco">
+<nav class="indice" id="indice">
+  <div class="t">Contenido</div>
+  <a href="#rubrica">Criterios cubiertos</a>
+  <a href="#planteamiento">1. Planteamiento</a>
+  <a href="#cd">2. Cinemática directa</a>
+  <a href="#control">3. Control cinemático</a>
+  <a href="#ci">4. Cinemática inversa</a>
+  <a href="#trayectorias">5. Trayectorias</a>
+  <a href="#industria">6. Implementación industrial</a>
+  <a href="#robodk">7. Simulación en RoboDK</a>
+  <a href="#conclusiones">8. Conclusiones</a>
+  <a href="#archivos">9. Código y archivos</a>
+</nav>
+
+<main>
+
+<!-- ============================ RÚBRICA ============================ -->
+<section id="rubrica">
+  <h2>Criterios de evaluación cubiertos</h2>
+  <p class="bajada">Cada punto de la rúbrica, dónde se resuelve en el código y dónde está su evidencia en este reporte.</p>
+  <div class="tabla"><table class="rubrica">
+    <tr><th>Criterio</th><th>Cómo se resolvió</th><th>Evidencia</th></tr>
+    <tr class="ok"><td><span class="chk">✓</span> 1. Cinemática directa</td><td>Denavit-Hartenberg con los parámetros oficiales del UR30, matrices T01…T56 (<code>CD_CI_UR30.m</code>)</td><td><a href="#cd">Sección 2</a></td></tr>
+    <tr class="ok"><td><span class="chk">✓</span> 2. Control cinemático a un punto</td><td>Quíntico cartesiano + ley \(\dot q = J^{+}(\dot X_d - K e)\) con J de 3×6 (<code>ctrl_cin_quintico_ur30.m</code>)</td><td><a href="#control">Sección 3</a></td></tr>
+    <tr class="ok"><td><span class="chk">✓</span> 3a. CI geométrica variando R (≥ 2 orientaciones)</td><td>Forma cerrada, 8 ramas; 4 orientaciones en <code>CD_CI_UR30.m</code> y 2 en cada pasada del pulido</td><td><a href="#ci">Sección 4.1</a></td></tr>
+    <tr class="ok"><td><span class="chk">✓</span> 3b. CI por Levenberg-Marquardt (≥ 2 orientaciones)</td><td>Mismas poses que el geométrico; ambos coinciden a menos de 10⁻⁶°</td><td><a href="#ci-lm">Sección 4.2</a></td></tr>
+    <tr class="ok"><td><span class="chk">✓</span> 3c. Trayectorias: quíntico + otra técnica</td><td>Polinomio quíntico (articular, cartesiano y por tramos) combinado con curvas paramétricas (recta, arco, círculo)</td><td><a href="#trayectorias">Sección 5</a></td></tr>
+    <tr class="ok"><td><span class="chk">✓</span> 3d. Enfoque industria / innovación</td><td>Pulido del cofre con orientación variable, velocidad constante, traslape del 50 % y compresión del pad; estación 3D en RoboDK</td><td><a href="#industria">Secciones 6</a> y <a href="#robodk">7</a></td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ 1 ============================ -->
+<section id="planteamiento">
+  <h2><span class="n">1</span>Planteamiento del problema</h2>
+  <p class="bajada">Pulir la pintura de un auto a mano es lento, cansado y poco uniforme. Un robot puede hacerlo con la misma presión, velocidad e inclinación en cada punto.</p>
+  <p>En un taller de pintura automotriz, el pulido final quita las pequeñas imperfecciones del barniz y le da brillo. Su calidad depende de tres cosas: que el pad quede <strong>plano sobre la pintura</strong>, que avance a <strong>velocidad constante</strong> y que cada franja se <strong>traslape</strong> con la anterior. Si el pad se inclina, pule con el borde, calienta la pintura y deja marcas.</p>
+  <p>La pieza es un cofre, una superficie curva. Por eso la orientación de la herramienta no puede ser fija: debe <strong>girar con la curvatura</strong>. Ese es el reto cinemático central del proyecto.</p>
+  <h3>Robot y parámetros de la tarea</h3>
+  <div class="tabla"><table>
+    <tr><th>Elemento</th><th>Valor</th><th>Por qué</th></tr>
+    <tr><td>Robot</td><td>Universal Robots UR30, 6 GDL, carga 30 kg, alcance 1.3 m</td><td>Cobot con carga de sobra para una pulidora industrial</td></tr>
+    <tr><td>Montaje</td><td>Pedestal de 1.35 m frente al auto</td><td>Deja la zona del cofre bien dentro del espacio de trabajo</td></tr>
+    <tr><td>Cofre (modelo)</td><td>Cilindro de radio R<sub>c</sub> = 1.20 m, cima en (0.80, 0, −0.35) m</td><td>Representa la corona (curvatura) del cofre</td></tr>
+    <tr><td>Herramienta</td><td>Pulidora: placa ISO, compensador de fuerza, motor, plato y pad; TCP a 120 mm de la brida</td><td>La cara del pad es el punto que se controla</td></tr>
+    <tr><td>Pad</td><td>Ø150 mm, traslape del 50 % → pasadas cada 75 mm</td><td>Cada franja recibe dos pasadas, sin huecos</td></tr>
+    <tr><td>Pasadas</td><td>5 pasadas de 501.8 mm, de φ = −12° a +12°</td><td>Cubren 300 mm de ancho; la herramienta gira 24° en cada pasada</td></tr>
+    <tr><td>Velocidad de avance</td><td>50 mm/s, con rampas de 1 s</td><td>Tiempo de contacto uniforme → brillo parejo</td></tr>
+    <tr><td>Compresión del pad</td><td>2 mm</td><td>Emula la presión de contacto (en la realidad la regula el compensador)</td></tr>
+  </table></div>
+</section>
+
+<!-- ============================ 2 ============================ -->
+<section id="cd">
+  <h2><span class="n">2</span>Cinemática directa</h2>
+  <p class="bajada">Dados los 6 ángulos, ¿dónde queda la brida? Se resuelve multiplicando una matriz de Denavit-Hartenberg por articulación.</p>
+  <p>Cada eslabón se describe con 4 parámetros (θ, d, a, α), que forman la transformación homogénea entre dos articulaciones consecutivas:</p>
+  <div class="ec">\[ A_i = \begin{bmatrix} \cos\theta_i & -\sin\theta_i\cos\alpha_i & \sin\theta_i\sin\alpha_i & a_i\cos\theta_i \\ \sin\theta_i & \cos\theta_i\cos\alpha_i & -\cos\theta_i\sin\alpha_i & a_i\sin\theta_i \\ 0 & \sin\alpha_i & \cos\alpha_i & d_i \\ 0 & 0 & 0 & 1 \end{bmatrix}, \qquad T_{06} = A_1A_2A_3A_4A_5A_6, \qquad T_{07} = T_{06}\,T_{67} \]</div>
+  <p>donde \(T_{67}\) es la traslación de 0.12 m sobre el eje z de la brida, hasta la cara del pad. Los parámetros son los oficiales de Universal Robots para el UR30 (\(\theta_i = q_i\)):</p>
+  <div class="tabla"><table>
+    <tr><th>i</th><th class="num">a<sub>i</sub> [m]</th><th class="num">d<sub>i</sub> [m]</th><th class="num">α<sub>i</sub> [rad]</th><th>Significado</th></tr>
+    <tr><td>1</td><td class="num">0</td><td class="num">0.2363</td><td class="num">π/2</td><td>altura del hombro</td></tr>
+    <tr><td>2</td><td class="num">−0.6370</td><td class="num">0</td><td class="num">0</td><td>brazo</td></tr>
+    <tr><td>3</td><td class="num">−0.5037</td><td class="num">0</td><td class="num">0</td><td>antebrazo</td></tr>
+    <tr><td>4</td><td class="num">0</td><td class="num">0.2010</td><td class="num">π/2</td><td>desfase de la muñeca</td></tr>
+    <tr><td>5</td><td class="num">0</td><td class="num">0.1593</td><td class="num">−π/2</td><td>muñeca 1 → muñeca 2</td></tr>
+    <tr><td>6</td><td class="num">0</td><td class="num">0.1543</td><td class="num">0</td><td>muñeca 2 → brida</td></tr>
+  </table></div>
+  <h3>Verificación en HOME, q = [0, −90, −90, 0, 90, 0]°</h3>
+  <p>Se puede comprobar a mano. El brazo queda vertical (0.2363 + 0.637 + 0.1593 m de altura), el antebrazo horizontal (0.5037 + 0.1543 m hacia +x) y el desfase de la muñeca queda en −y:</p>
+  <p>Resultado: (0.5037 + 0.1543, −0.2010, 0.2363 + 0.637 + 0.1593) = <strong>(658.0, −201.0, 1032.6) mm</strong>, con el eje z de la brida apuntando hacia +x. Es exactamente lo que da la matriz CD en MATLAB.</p>
+  <h3>Comparación con RoboDK</h3>
+  <p>Salida de <code>CD_CI_UR30.m</code> en MATLAB conectado a RoboDK, con el robot en HOME (<a href="resultados/salida_CD_CI_UR30_MATLAB_RoboDK.txt">salida completa</a>):</p>
+  <pre class="salida"><code>CD =                                         Pose_RoboDK = 1.0e+03 *
+   -0.0000    0.0000    1.0000    0.6580        -0.0000    0.0000    0.0010    0.7737
+   -1.0000    0.0000   -0.0000   -0.2010        -0.0010    0.0000   -0.0000   -0.2010
+   -0.0000   -1.0000    0.0000    1.0326        -0.0000   -0.0010    0.0000    1.0326
+         0         0         0    1.0000              0         0         0    0.0010
+
+pos_x = 658.0000    pos_y = -201.0000    pos_z = 1.0326e+03   [mm]
+ori_UR = -69.2820   69.2820  -69.2820    [°]</code></pre>
+  <div class="tabla"><table>
+    <tr><th></th><th class="num">x [mm]</th><th class="num">y [mm]</th><th class="num">z [mm]</th><th>Orientación</th></tr>
+    <tr><td>MATLAB, brida (DH)</td><td class="num">658.0</td><td class="num">−201.0</td><td class="num">1032.6</td><td>z de la brida = +x de la base</td></tr>
+    <tr><td>MATLAB, TCP de la pulidora (brida + 120 mm sobre z)</td><td class="num">778.0</td><td class="num">−201.0</td><td class="num">1032.6</td><td>igual</td></tr>
+    <tr><td>RoboDK, <code>robot.Pose()</code> con la pulidora activa</td><td class="num">773.7</td><td class="num">−201.0</td><td class="num">1032.6</td><td>igual</td></tr>
+  </table></div>
+  <p><code>robot.Pose()</code> entrega la pose del TCP de la herramienta activa (la pulidora), no la de la brida. La matriz de rotación, y y z coinciden exactamente con la cadena DH. Queda una diferencia de 4.3 mm solo sobre el eje de la brida, es decir, en la distancia brida–TCP con la que RoboDK monta la herramienta, no en los eslabones del robot. No afecta la simulación, porque a RoboDK se envían ángulos articulares (<code>MoveJ</code>).</p>
+</section>
+
+<!-- ============================ 3 ============================ -->
+<section id="control">
+  <h2><span class="n">3</span>Control cinemático</h2>
+  <p class="bajada">En cada instante se calcula qué velocidad dar a cada articulación para que el pad siga la trayectoria deseada, corrigiendo cualquier desviación.</p>
+  <div class="ec">\[ \dot q = J^{+}(q)\,\big(\dot X_d - K\,(X - X_d)\big) \]</div>
+  <ul>
+    <li>\(\dot X_d\) (<strong>prealimentación</strong>): la velocidad que pide la trayectoria; anticipa el movimiento.</li>
+    <li>\(-K(X - X_d)\) (<strong>retroalimentación</strong>): empuja al pad de regreso cuando se separa de donde debe estar. \(X\) se obtiene con la cinemática directa.</li>
+    <li>\(J^{+}\) (<strong>pseudoinversa del Jacobiano</strong>): traduce la velocidad del pad a velocidades articulares. Con J de 3×6 da la solución de mínima norma.</li>
+  </ul>
+  <p><strong>Convergencia.</strong> Al sustituir la ley en \(\dot X = J\dot q\) queda \(\dot e = -K e\), así que \(e(t) = e(0)\,e^{-Kt}\): el error decae exponencialmente. \(q(t)\) se obtiene integrando \(\dot q\) con <code>ode45</code> (RelTol 10⁻⁸).</p>
+
+  <h3>3.1 Satisfacer un punto en el espacio (<code>ctrl_cin_quintico_ur30.m</code>)</h3>
+  <p>El robot va de HOME al punto de aproximación del pulido, (0.53, −0.15, −0.28) m, 10 cm sobre el inicio de la primera pasada. La trayectoria deseada es un polinomio quíntico en x, y, z de 10 s, y el Jacobiano de posición 3×6 se obtuvo derivando simbólicamente la CD.</p>
+  <figure><img src="img/ctrl_punto.png" alt="Posición deseada contra real y velocidad del quíntico"><figcaption><b>Control a un punto.</b> La posición real (línea continua) cae sobre la deseada (punteada). La velocidad del quíntico arranca y termina en cero.</figcaption></figure>
+  <pre class="salida"><code>Punto deseado [m]:   [0.5300, -0.1500, -0.2800]
+Punto alcanzado [m]: [0.5300, -0.1500, -0.2800]
+Error final de posicion: 0.000000 mm</code></pre>
+
+  <h3>3.2 Convergencia desde lejos (<code>ctrl_cin_ur30.m</code>)</h3>
+  <p>Para mostrar la retroalimentación, el robot parte de HOME, a 1.1 m de un círculo de radio 0.20 m que debe seguir. La gráfica de error en escala logarítmica es una recta: la caída exponencial \(e^{-t}\) que predice la teoría con K = 1.</p>
+  <figure><img src="img/ctrl_circulo.png" alt="Camino real hacia el círculo y caída exponencial del error"><figcaption><b>Seguimiento de un círculo.</b> El error baja de ~1100 mm a menos de 0.05 mm en 10 s y luego se queda en el piso numérico del integrador.</figcaption></figure>
+</section>
+
+<!-- ============================ 4 ============================ -->
+<section id="ci">
+  <h2><span class="n">4</span>Cinemática inversa</h2>
+  <p class="bajada">Dada la pose deseada del pad, ¿qué ángulos hay que poner? Se resolvió de dos formas independientes, y ambas dan la misma configuración.</p>
+
+  <h3 id="ci-geo">4.1 Método geométrico (forma cerrada), variando R</h3>
+  <p>Como los ejes 2, 3 y 4 del UR son paralelos, el problema se separa en pasos de una sola incógnita, resueltos con el lema de atan2 (<code>CI_geometrica_UR30</code>):</p>
+  <ol class="pasos">
+    <li><strong>Quitar la herramienta:</strong> \(p_6 = p - d_{tool}\,a\).</li>
+    <li><strong>q1</strong>, en vista superior: la muñeca debe quedar a \(d_4\) del plano del brazo.
+      <div class="ec">\[ q_1 = \operatorname{atan2}(p_y - a_y d_6,\, p_x - a_x d_6) - \operatorname{atan2}\!\big(-d_4,\, \pm\sqrt{(p_x - a_x d_6)^2 + (p_y - a_y d_6)^2 - d_4^2}\big) \]</div></li>
+    <li><strong>q5:</strong> \(\cos q_5 = \sin q_1\, a_x - \cos q_1\, a_y\) (dos signos: muñeca arriba o abajo).</li>
+    <li><strong>q6</strong>, a partir de los ejes n y o; y <strong>q234 = q2 + q3 + q4</strong>, de \(a_z\).</li>
+    <li><strong>q2 y q3:</strong> un brazo plano de dos eslabones (\(a_2, a_3\)) que debe alcanzar la muñeca (codo arriba o abajo). Luego \(q_4 = q_{234} - q_2 - q_3\).</li>
+  </ol>
+  <p>Así salen <strong>8 soluciones</strong> (hombro × muñeca × codo). El código descarta las imposibles (fuera de alcance o singulares) y elige la <strong>más cercana a la configuración actual</strong>, para no voltear el brazo.</p>
+  <p><strong>Variación de R.</strong> La orientación deseada depende del punto del cofre: la pulidora se gira un ángulo φ sobre el eje de la corona.</p>
+  <div class="ec">\[ R_d(\varphi) = R_y(\varphi)\,R_0, \qquad R_0 = \begin{bmatrix} 0 & -1 & 0 \\ -1 & 0 & 0 \\ 0 & 0 & -1 \end{bmatrix}\ (\text{pulidora vertical}), \qquad a = -\hat n \]</div>
+
+  <h3 id="ci-lm">4.2 Método de Levenberg-Marquardt (numérico)</h3>
+  <p>A partir de una semilla (HOME) se itera: se calcula el error con la CD y se corrige con el Jacobiano geométrico 6×6 (<code>CI_LM_UR30</code>).</p>
+  <div class="ec">\[ e = \begin{bmatrix} p_d - p \\ \tfrac12\,(n\times n_d + o\times o_d + a\times a_d) \end{bmatrix}, \qquad \Delta q = \big(J^TJ + \mu I\big)^{-1} J^T e \]</div>
+  <p>Si el error baja, se acepta el paso y μ se divide entre 10 (se acerca a Gauss-Newton, pasos rápidos). Si sube, se rechaza y μ se multiplica por 10 (se acerca a descenso de gradiente, pasos prudentes). Se detiene cuando el error es menor que 10⁻⁸ y penaliza las configuraciones con \(\sigma_{min}(J) < 10^{-4}\).</p>
+
+  <h3>4.3 Resultados con 4 orientaciones distintas (<code>CD_CI_UR30.m</code>)</h3>
+  <div class="tabla"><table>
+    <tr><th>Pose</th><th>Posición [m]</th><th>Orientación UR [°]</th><th>q solución [°]</th><th class="num">Ramas reales</th><th class="num">Iter. LM</th><th class="num">|q<sub>geo</sub> − q<sub>LM</sub>| [°]</th></tr>
+    <tr><td>Cofre φ = −12°</td><td>(0.5505, −0.150, −0.3762)</td><td>[−120.95, 120.95, −12.71]</td><td>[6.03, −178.77, −130.34, 51.04, 88.75, 5.90]</td><td class="num">8</td><td class="num">17</td><td class="num">1.9e−10</td></tr>
+    <tr><td>Cofre φ = 0°</td><td>(0.8000, 0.000, −0.3500)</td><td>[−127.28, 127.28, 0.00]</td><td>[14.55, −162.49, −106.65, −0.86, 90.00, 14.55]</td><td class="num">8</td><td class="num">10</td><td class="num">6.1e−13</td></tr>
+    <tr><td>Cofre φ = +12°</td><td>(1.0495, 0.150, −0.3762)</td><td>[120.95, −120.95, −12.71]</td><td>[18.09, −172.45, −59.45, −49.52, 93.70, 17.72]</td><td class="num">4</td><td class="num">17</td><td class="num">3.3e−7</td></tr>
+    <tr><td>Puerta vertical</td><td>(0.9500, −0.200, 0.2500)</td><td>[−11.78, 89.44, 11.78]</td><td>[−5.75, −148.74, −102.23, 70.97, 110.75, 90.00]</td><td class="num">8</td><td class="num">8</td><td class="num">2.7e−13</td></tr>
+  </table></div>
+  <p>Al meter cada solución geométrica en la CD, el error es de 10⁻¹³ mm en posición y 0° en orientación. La pose φ = +12°, la más lejana, solo tiene 4 ramas reales: las otras 4 quedan fuera de alcance.</p>
+
+  <h3>4.4 Comparación de los métodos</h3>
+  <div class="tabla"><table>
+    <tr><th></th><th>Geométrico</th><th>Levenberg-Marquardt</th></tr>
+    <tr><td>Naturaleza</td><td>Fórmulas exactas</td><td>Iterativo</td></tr>
+    <tr><td>Soluciones</td><td>Las 8, y se elige una</td><td>1, la que dicta la semilla</td></tr>
+    <tr><td>Tiempo medido en MATLAB</td><td>0.03 a 0.5 ms (3.6 ms en la primera llamada)</td><td>0.4 a 2.0 ms (8 a 17 iteraciones)</td></tr>
+    <tr><td>Aplicable a</td><td>Robots con ejes paralelos como el UR</td><td>Cualquier robot (solo necesita CD y J)</td></tr>
+    <tr><td>Riesgos</td><td>Ninguno si el punto es alcanzable</td><td>Mínimos falsos, semilla lejana, error nulo a 180°</td></tr>
+  </table></div>
+  <figure class="angosta"><img src="img/evidencias/matlab_resultados_pulido.png" alt="Ventana de comandos de MATLAB con la tabla de CI y los resultados del pulido"><figcaption><b>Evidencia (MATLAB).</b> Salida de <code>pulido_UR30.m</code>: CI geométrica vs LM al inicio y al fin de cada pasada (2 orientaciones, φ = ±12°), resultados del pulido y envío a RoboDK.</figcaption></figure>
+</section>
+
+<!-- ============================ 5 ============================ -->
+<section id="trayectorias">
+  <h2><span class="n">5</span>Planificación de trayectorias</h2>
+  <p class="bajada">La curva paramétrica define <em>por dónde</em> pasa el pad y el polinomio quíntico define <em>a qué ritmo</em>. Combinar ambos métodos da caminos exactos con movimientos suaves.</p>
+
+  <h3>5.1 Polinomio quíntico (método obligatorio)</h3>
+  <p>Un polinomio de grado 5 tiene 6 coeficientes, que se fijan con posición, velocidad y aceleración al inicio y al final (\(A\,c = B\), resuelto con <code>inv(A)*B</code>):</p>
+  <div class="ec">\[ s(t) = a_5t^5 + a_4t^4 + a_3t^3 + a_2t^2 + a_1t + a_0 \]</div>
+  <p>A diferencia del cúbico, también arranca y frena con aceleración cero, así que no hay tirones. En el proyecto se usa de tres formas:</p>
+  <ul>
+    <li><strong>Articular</strong>: HOME → aproximación y retiro → HOME, un polinomio por articulación.</li>
+    <li><strong>Cartesiano</strong>: x, y, z en el control a un punto (sección 3.1).</li>
+    <li><strong>Por tramos</strong>: la distancia recorrida s(t) en cada pasada, en 3 tramos (acelera 1 s · velocidad constante 9.04 s · frena 1 s). En cada frontera coinciden posición y velocidad.</li>
+  </ul>
+  <figure><img src="img/pulido_quintico_tramos.png" alt="s(t) y ds/dt de la pasada 1"><figcaption><b>Ley de tiempo de una pasada.</b> En las rampas avanza 25 mm (v·t/2); el resto lo recorre a 50 mm/s exactos.</figcaption></figure>
+
+  <h3>5.2 Curvas paramétricas (segundo método)</h3>
+  <div class="ec">\[ \text{Recta: } P(s) = P_0 + u\,s \qquad\quad \text{Arco: } \varphi(s) = \varphi_0 \pm \frac{s}{R_p},\ \ P(s) = C + R_p\begin{bmatrix}\sin\varphi\\0\\\cos\varphi\end{bmatrix} \qquad\quad \text{Círculo: } \begin{cases} x = 0.80 + 0.20\cos\omega t \\ y = 0.20\sin\omega t \end{cases} \]</div>
+  <p>La recta se usa en el acercamiento, en el retiro y en el cambio de pasada. El arco es cada pasada sobre la corona del cofre. El círculo es el ejemplo paramétrico puro de la sección 3.2.</p>
+  <h3>5.3 La combinación</h3>
+  <p>La velocidad deseada sale de la regla de la cadena. En el arco, además, la orientación cambia, así que también hay velocidad angular deseada:</p>
+  <div class="ec">\[ \dot P = \frac{dP}{ds}\,\dot s, \qquad \dot\varphi = \pm\frac{\dot s}{R_p}, \qquad \omega_d = \dot\varphi\,\begin{bmatrix}0\\1\\0\end{bmatrix} \]</div>
+<pre><code class="language-matlab">function [Xd, Rd, dXd] = trayectoria_pulido(t, seg)
+[s,ds] = quintico_tramos(t, seg.S, seg.tramos);       % quíntico por tramos -> ritmo
+if strcmp(seg.tipo, 'recta')
+    Xd  = seg.P0 + seg.u*s;  Rd = seg.Rd;             % recta paramétrica
+    dXd = [seg.u*ds; 0; 0; 0];
+else
+    phi  = seg.phi0 + seg.sentido*s/seg.Rp;           % arco paramétrico
+    dphi = seg.sentido*ds/seg.Rp;
+    [Rd, n] = orient_cofre(phi, seg.R0);              % pulidora normal a la pintura
+    Xd  = seg.C + seg.Rp*n;
+    dXd = [seg.Rp*dphi*[cos(phi); 0; -sin(phi)];  dphi*[0; 1; 0]];
+end
+end</code></pre>
+</section>
+
+<!-- ============================ 6 ============================ -->
+<section id="industria">
+  <h2><span class="n">6</span>Implementación industrial: pulido del cofre</h2>
+  <p class="bajada"><code>pulido_UR30.m</code> integra todo: CI para los puntos clave, quíntico + paramétricas para el camino y control cinemático 6×6 con orientación variable para seguirlo.</p>
+  <div class="fases">
+    <div class="fase"><div class="h">1 · Aproximación</div><div class="d">0 – 10 s</div>Quíntico articular de HOME a 10 cm sobre la normal, con q de la CI</div>
+    <div class="fase"><div class="h">2 · Contacto</div><div class="d">10 – 14 s</div>Recta sobre −n̂ hasta comprimir el pad 2 mm</div>
+    <div class="fase pul"><div class="h">3 · Pulido</div><div class="d">14 – 81 s</div>5 arcos (pasadas) + 4 rectas de 75 mm (cambios de pasada)</div>
+    <div class="fase"><div class="h">4 · Retiro</div><div class="d">81 – 85 s</div>Recta sobre +n̂, 10 cm</div>
+    <div class="fase"><div class="h">5 · HOME</div><div class="d">85 – 95 s</div>Quíntico articular de regreso</div>
+  </div>
+
+  <h3>6.1 Control con orientación variable</h3>
+  <p>A diferencia de una tarea con orientación fija, aquí la pulidora gira 24° en cada pasada. El control usa el Jacobiano geométrico completo 6×6 e incluye la velocidad angular deseada \(\omega_d\) como prealimentación:</p>
+  <div class="ec">\[ \dot q = J^{-1}\left(\begin{bmatrix} v_d \\ \omega_d \end{bmatrix} - K\begin{bmatrix} p - p_d \\ -e_o \end{bmatrix}\right) \]</div>
+<pre><code class="language-matlab">function dq = cc_pulido_UR30(t,q,seg,d_tool)
+[Xd, Rd, dXd] = trayectoria_pulido(t, seg);                           % deseado
+[~,ep,ew_vec,J] = funcionCD_UR30_IK_Engine(q,Xd(1),Xd(2),Xd(3),Rd,d_tool);
+e  = [-ep; -ew_vec];                                                  % [X - Xd ; error de orientación]
+K  = diag([1 1 1 1 1 1]);
+dq = pinv(J)*(dXd - K*e);                                             % ley de control
+end</code></pre>
+
+  <h3>6.2 Geometría del pulido</h3>
+  <figure class="angosta"><img src="img/pulido_vista_superior.png" alt="Vista superior del zig-zag y la huella del pad"><figcaption><b>Cobertura.</b> Las 5 pasadas en zig-zag, separadas 75 mm: cada franja recibe dos pasadas del pad de Ø150 mm.</figcaption></figure>
+  <figure><img src="img/pulido_vista_lateral.png" alt="Vista lateral con el eje de la pulidora normal a la pintura"><figcaption><b>Orientación.</b> El eje de la pulidora se mantiene normal a la pintura a lo largo de la curvatura.</figcaption></figure>
+
+  <h3>6.3 Resultados</h3>
+  <figure><img src="img/pulido_articulaciones.png" alt="Posiciones articulares durante las 5 fases"><figcaption><b>Movimiento articular.</b> Las 6 articulaciones durante las 5 fases. q4 cambia de signo en cada pasada para mantener la pulidora normal; q1 y q6 casi coinciden, porque el giro del pad sobre su eje acompaña al de la base. La velocidad articular máxima es de 11.8 °/s.</figcaption></figure>
+  <figure><img src="img/pulido_velocidad.png" alt="Velocidad del pad durante el pulido"><figcaption><b>Velocidad del pad.</b> Meseta de 50 mm/s en cada pasada. Los picos intermedios (~47 mm/s) son los cambios de pasada de 75 mm en 3 s.</figcaption></figure>
+  <figure><img src="img/pulido_calidad.png" alt="Ángulo con la normal, compresión, error y sigma mínima"><figcaption><b>Calidad del pulido.</b> Pulidora normal a la pintura, compresión constante de 2 mm, error de posición del orden de 0.1 µm y Jacobiano bien condicionado.</figcaption></figure>
+  <div class="tabla"><table>
+    <tr><th>Indicador</th><th class="num">Resultado</th><th>Qué demuestra</th></tr>
+    <tr><td>Velocidad en tramos constantes</td><td class="num">49.9991 – 50.0003 mm/s</td><td>Tiempo de contacto uniforme</td></tr>
+    <tr><td>Ángulo pulidora – normal</td><td class="num">máx. 1×10⁻⁶°</td><td>Pad siempre plano sobre la pintura</td></tr>
+    <tr><td>Compresión del pad</td><td class="num">2.0000 mm</td><td>Presión de contacto uniforme</td></tr>
+    <tr><td>Error máx. de posición / orientación</td><td class="num">1.33×10⁻⁴ mm / 7×10⁻⁶°</td><td>Seguimiento preciso de la trayectoria</td></tr>
+    <tr><td>σ<sub>min</sub>(J) mínimo</td><td class="num">0.208</td><td>Sin singularidades en todo el pulido</td></tr>
+    <tr><td>q del control vs CI geométrica al iniciar cada pasada</td><td class="num">≤ 6.5×10⁻⁷°</td><td>El control llega exactamente a la solución de la CI</td></tr>
+    <tr><td>Tiempo de ciclo</td><td class="num">95 s (67 s puliendo)</td><td>Zona de 502 × 450 mm</td></tr>
+  </table></div>
+
+  <h3>6.4 Enfoque industrial e innovación</h3>
+  <ul>
+    <li><strong>Orientación que sigue la superficie:</strong> la matriz R deseada se calcula en cada instante a partir de la normal de la pintura, no con poses enseñadas a mano.</li>
+    <li><strong>Presión por compresión controlada:</strong> el TCP se manda 2 mm dentro de la pintura y un compensador de fuerza (el fuelle de la herramienta) convierte esa compresión en una fuerza casi constante.</li>
+    <li><strong>Doble validación de la CI:</strong> dos métodos independientes coinciden a menos de 10⁻⁶°, y el control llega exactamente a la solución geométrica.</li>
+    <li><strong>Parámetros de proceso</strong> (pad, traslape, velocidad, compresión, zona) concentrados al inicio del script: cambiar de pieza o de receta es cambiar números, no reprogramar.</li>
+    <li><strong>Gemelo digital:</strong> la estación 3D se arma sola en RoboDK desde MATLAB, con el cofre modelado exactamente sobre la geometría de la simulación.</li>
+  </ul>
+</section>
+
+<!-- ============================ 7 ============================ -->
+<section id="robodk">
+  <h2><span class="n">7</span>Simulación en RoboDK</h2>
+  <p class="bajada">MATLAB calcula las articulaciones y las envía a RoboDK con <code>robot.MoveJ</code>, muestra por muestra (cada 0.1 s), sobre una estación con el auto, el pedestal y la pulidora.</p>
+  <h3>7.1 Video de la simulación</h3>
+  <video controls preload="metadata" poster="video/poster.jpg" style="width:100%;max-width:760px;display:block;margin:0 auto;border-radius:10px;border:1px solid var(--linea)">
+    <source src="video/simulacion_pulido_robodk.mp4" type="video/mp4">
+  </video>
+  <p style="text-align:center;font-size:14px;color:var(--tinta-2);margin-top:8px">Ejecución de <code>pulido_UR30.m</code> en RoboDK: aproximación, contacto, 5 pasadas en zig-zag, retiro y regreso a HOME.</p>
+
+  <h3>7.2 Capturas</h3>
+  <figure><img src="img/evidencias/robodk_estacion.png" alt="Estación completa en RoboDK con el árbol de la estación"><figcaption><b>Estación en RoboDK.</b> UR30 sobre el pedestal, con la herramienta Pulidora activa, y el auto con la zona de pulido marcada con cinta azul. A la izquierda, el árbol de la estación que arma <code>cargar_escena_UR30.m</code>.</figcaption></figure>
+  <figure><img src="img/evidencias/robodk_pulido.png" alt="Pad de la pulidora sobre el cofre durante una pasada"><figcaption><b>Fase 3, pulido.</b> El pad apoyado sobre el cofre, dentro de la zona marcada, con el marco del TCP de la Pulidora.</figcaption></figure>
+
+  <h3>7.3 Modelos 3D de la estación</h3>
+  <p>La carrocería, el pedestal y la cinta se modelaron en coordenadas de la base del robot; el cofre usa la misma ecuación del cilindro que la simulación, con puntos cada 5 mm (error de cuerda menor a 0.003 mm). La pulidora se modeló en coordenadas de la brida, con la cara del pad en z = 120 mm. <code>cargar_escena_UR30.m</code> los carga, les da color y crea la herramienta con su TCP (<code>robot.AddTool</code> + <code>AddGeometry</code>).</p>
+  <p><strong>Revisión de colisiones</strong> con la trayectoria completa: los eslabones del robot pasan a más de 10 cm del auto y del pedestal. El borde del pad pasa a 1 mm de la pintura y el plato de respaldo a 14 mm.</p>
+</section>
+
+<!-- ============================ 8 ============================ -->
+<section id="conclusiones">
+  <h2><span class="n">8</span>Conclusiones</h2>
+  <ul>
+    <li>La <strong>cinemática directa</strong> por DH con los parámetros oficiales del UR30 reproduce la pose de RoboDK. Es la base de todo lo demás: el control, la CI por LM y la verificación de resultados.</li>
+    <li>El <strong>control cinemático</strong> converge exponencialmente, como predice \(\dot e = -Ke\). La prealimentación \(\dot X_d\) mantiene el error de seguimiento en 0.13 µm como máximo.</li>
+    <li>La <strong>CI geométrica</strong> es exacta y rápida y entrega las 8 configuraciones. <strong>LM</strong> es general pero depende de la semilla. Coincidieron en todas las orientaciones probadas: 4 en la demostración y 2 por pasada.</li>
+    <li>Combinar <strong>curvas paramétricas</strong> (la forma) con el <strong>quíntico por tramos</strong> (el ritmo) permite recorrer una superficie curva a velocidad constante y arrancar y frenar sin tirones.</li>
+    <li>La tarea de <strong>pulido</strong> cumple los requisitos de calidad: pad normal a la pintura, 50 mm/s constantes, 50 % de traslape y compresión uniforme, sin singularidades ni colisiones.</li>
+    <li><strong>Trabajo a futuro:</strong> medir la superficie real con un escáner para ajustar la trayectoria a cada auto, cerrar el lazo de fuerza con un sensor en la brida y enviar el programa a un UR30 físico.</li>
+  </ul>
+</section>
+
+<!-- ============================ 9 ============================ -->
+<section id="archivos">
+  <h2><span class="n">9</span>Código y archivos</h2>
+  <div class="tabla"><table>
+    <tr><th>Archivo</th><th>Contenido</th></tr>
+    <tr><td><a href="codigo/CD_CI_UR30.m">codigo/CD_CI_UR30.m</a></td><td>Cinemática directa y CI (geométrica y LM) con 4 orientaciones</td></tr>
+    <tr><td><a href="codigo/ctrl_cin_quintico_ur30.m">codigo/ctrl_cin_quintico_ur30.m</a></td><td>Control cinemático a un punto con quíntico</td></tr>
+    <tr><td><a href="codigo/ctrl_cin_ur30.m">codigo/ctrl_cin_ur30.m</a></td><td>Control cinemático siguiendo un círculo (paramétrico)</td></tr>
+    <tr><td><a href="codigo/pulido_UR30.m">codigo/pulido_UR30.m</a></td><td>Tarea industrial completa de pulido</td></tr>
+    <tr><td><a href="codigo/cargar_escena_UR30.m">codigo/cargar_escena_UR30.m</a></td><td>Arma la estación en RoboDK</td></tr>
+    <tr><td><a href="https://github.com/EmilioA12/UR30-Pulido-Automotriz/tree/main/modelos_3D">modelos_3D/</a></td><td>STL de la carrocería, el pedestal y la pulidora (mm), más el generador en Python</td></tr>
+    <tr><td><a href="https://github.com/EmilioA12/UR30-Pulido-Automotriz/tree/main/resultados">resultados/</a></td><td>Salidas de consola de los scripts</td></tr>
+    <tr><td><a href="video/simulacion_pulido_robodk.mp4">video/</a></td><td>Grabación de la simulación en RoboDK</td></tr>
+  </table></div>
+  <h3>Cómo reproducirlo</h3>
+  <ol class="pasos">
+    <li>Abre RoboDK con un UR30 en la estación y agrega la API de RoboDK al path de MATLAB.</li>
+    <li>Corre <code>cargar_escena_UR30.m</code> una vez para cargar el auto, el pedestal y la pulidora.</li>
+    <li>Corre, en orden, <code>CD_CI_UR30.m</code>, <code>ctrl_cin_quintico_ur30.m</code>, <code>ctrl_cin_ur30.m</code> y <code>pulido_UR30.m</code>. Con <code>usar_RoboDK = 0</code> funcionan sin RoboDK.</li>
+  </ol>
+  <h3>Referencias</h3>
+  <ul>
+    <li>Universal Robots, <a href="https://universal-robots.com/articles/ur/parameters-for-calculations-of-kinematics-and-dynamics">DH parameters for calculations of kinematics and dynamics</a>.</li>
+    <li>RoboDK, <a href="https://robodk.com/doc/en/RoboDK-API.html">RoboDK API</a> y <a href="https://github.com/RoboDK/RoboDK-API">repositorio RoboDK-API</a> (interfaz de MATLAB).</li>
+    <li>Material de clase: CI geométrica del UR3, Levenberg-Marquardt (paper de clase) y planificación de trayectorias.</li>
+  </ul>
+</section>
+
+</main>
+</div>
+
+<footer>Pulido automotriz con UR30 · MATLAB + RoboDK · <span id="anio">2026</span></footer>
+
+<script>
+  // Capturas pendientes: si la imagen aún no existe, se muestra un recuadro indicando qué falta
+  document.querySelectorAll('img[data-pend]').forEach(function (img) {
+    function pendiente() {
+      var d = document.createElement('div');
+      d.className = 'pendiente';
+      d.innerHTML = '<b>Evidencia pendiente</b>' + img.getAttribute('data-pend') + '<br><code>' + img.getAttribute('src') + '</code>';
+      img.replaceWith(d);
+    }
+    if (img.complete && img.naturalWidth === 0) pendiente(); else img.addEventListener('error', pendiente);
+  });
+  // Resaltado de código e índice activo
+  window.addEventListener('load', function () { if (window.hljs) hljs.highlightAll(); });
+  var links = document.querySelectorAll('nav.indice a');
+  var obs = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting) links.forEach(function (a) { a.classList.toggle('activo', a.getAttribute('href') === '#' + e.target.id); });
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('main section').forEach(function (s) { obs.observe(s); });
+</script>
+</body>
+</html>

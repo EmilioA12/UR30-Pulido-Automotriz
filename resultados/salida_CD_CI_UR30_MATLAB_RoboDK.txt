@@ -1,0 +1,119 @@
+Robot configurado:	 UR30
+
+CD =
+
+   -0.0000    0.0000    1.0000    0.6580
+   -1.0000    0.0000   -0.0000   -0.2010
+   -0.0000   -1.0000    0.0000    1.0326
+         0         0         0    1.0000
+
+
+pos_x =
+
+  658.0000
+
+
+pos_y =
+
+ -201.0000
+
+
+pos_z =
+
+   1.0326e+03
+
+
+ori_UR =
+
+  -69.2820   69.2820  -69.2820
+
+
+Pose_RoboDK =
+
+   1.0e+03 *
+
+   -0.0000    0.0000    0.0010    0.7737
+   -0.0010    0.0000   -0.0000   -0.2010
+   -0.0000   -0.0010    0.0000    1.0326
+         0         0         0    0.0010
+
+
+=============== Pose 1: Cofre phi=-12° ===============
+Posicion deseada [m]: [0.5505, -0.1500, -0.3762]
+Orientacion deseada (formato UR) [°]: [-120.951, 120.951, -12.712]
+Matriz de rotacion deseada R =
+   -0.0000   -0.9781    0.2079
+   -1.0000    0.0000         0
+   -0.0000   -0.2079   -0.9781
+
+-- Geometrico: 8 soluciones reales, tiempo 0.00364 s
+   q [°]: [6.029, -178.768, -130.339, 51.042, 88.749, 5.898]
+   Error CD: posicion 5.58e-13 mm | orientacion 0.00e+00 °
+-- Levenberg-Marquardt: 17 iteraciones, tiempo 0.00202 s, error final 1.424e-12
+   q [°]: [6.029, -178.768, -130.339, 51.042, 88.749, 5.898]
+-- Diferencia geometrico vs LM: 1.89e-10 °
+
+=============== Pose 2: Cofre phi=0° ===============
+Posicion deseada [m]: [0.8000, 0.0000, -0.3500]
+Orientacion deseada (formato UR) [°]: [-127.279, 127.279, 0.000]
+Matriz de rotacion deseada R =
+   -0.0000   -1.0000         0
+   -1.0000    0.0000         0
+         0         0   -1.0000
+
+-- Geometrico: 8 soluciones reales, tiempo 0.00005 s
+   q [°]: [14.551, -162.491, -106.650, -0.859, 90.000, 14.551]
+   Error CD: posicion 7.20e-14 mm | orientacion 0.00e+00 °
+-- Levenberg-Marquardt: 10 iteraciones, tiempo 0.00071 s, error final 6.272e-15
+   q [°]: [14.551, -162.491, -106.650, -0.859, 90.000, 14.551]
+-- Diferencia geometrico vs LM: 5.85e-13 °
+
+=============== Pose 3: Cofre phi=+12° ===============
+Posicion deseada [m]: [1.0495, 0.1500, -0.3762]
+Orientacion deseada (formato UR) [°]: [120.951, -120.951, -12.712]
+Matriz de rotacion deseada R =
+   -0.0000   -0.9781   -0.2079
+   -1.0000    0.0000         0
+    0.0000    0.2079   -0.9781
+
+-- Geometrico: 4 soluciones reales, tiempo 0.00007 s
+   q [°]: [18.090, -172.448, -59.454, -49.521, 93.701, 17.720]
+   Error CD: posicion 2.24e-13 mm | orientacion 0.00e+00 °
+-- Levenberg-Marquardt: 17 iteraciones, tiempo 0.00100 s, error final 1.695e-09
+   q [°]: [18.090, -172.448, -59.454, -49.521, 93.701, 17.720]
+-- Diferencia geometrico vs LM: 3.30e-07 °
+
+=============== Pose 4: Puerta vertical ===============
+Posicion deseada [m]: [0.9500, -0.2000, 0.2500]
+Orientacion deseada (formato UR) [°]: [-11.775, 89.439, 11.775]
+Matriz de rotacion deseada R =
+         0   -0.2588    0.9659
+         0    0.9659    0.2588
+   -1.0000         0         0
+
+-- Geometrico: 8 soluciones reales, tiempo 0.00003 s
+   q [°]: [-5.750, -148.738, -102.232, 70.970, 110.750, 90.000]
+   Error CD: posicion 1.59e-13 mm | orientacion 0.00e+00 °
+-- Levenberg-Marquardt: 8 iteraciones, tiempo 0.00037 s, error final 1.991e-15
+   q [°]: [-5.750, -148.738, -102.232, 70.970, 110.750, 90.000]
+-- Diferencia geometrico vs LM: 2.54e-13 °
+Moviendo el robot a la pose 1 (Cofre phi=-12°) ...
+
+estado_final =
+
+    6.0289 -178.7680 -130.3386   51.0422   88.7487    5.8981
+Moviendo el robot a la pose 2 (Cofre phi=0°) ...
+
+estado_final =
+
+   14.5515 -162.4912 -106.6500   -0.8588   90.0000   14.5515
+Moviendo el robot a la pose 3 (Cofre phi=+12°) ...
+
+estado_final =
+
+   18.0899 -172.4476  -59.4544  -49.5208   93.7015   17.7196
+Moviendo el robot a la pose 4 (Puerta vertical) ...
+
+estado_final =
+
+   -5.7498 -148.7381 -102.2318   70.9699  110.7498   90.0000

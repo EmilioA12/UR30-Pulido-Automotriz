@@ -1,0 +1,4 @@
+Punto deseado [m]: [0.5300, -0.1500, -0.2800]
+Punto alcanzado [m]: [0.5300, -0.1500, -0.2800]
+Error final de posicion: 0.000000 mm
+q final [°]: [5.293, -163.495, -123.587, -15.510, 91.022, 0.000]
